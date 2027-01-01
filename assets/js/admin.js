@@ -637,7 +637,7 @@
                             scoreDisplay = runningHomeScore + "-" + runningAwayScore + " ";
                         }
 
-                        let eventTypeLabel = event.event_type.charAt(0).toUpperCase() + event.event_type.slice(1);
+                        let eventTypeLabel = hgeAdmin.eventTypes[event.event_type] || event.event_type.charAt(0).toUpperCase() + event.event_type.slice(1);
                         let headerText = "P" + event.period + " " + timeDisplay + " - " + eventTypeLabel;
                         
                         if (event.event_type === 'goal') {
@@ -812,11 +812,13 @@
                     nonce: hgeAdmin.nonce,
                 },
                 success: function (response) {
-                    if (response.success) {
-                        loadGameEvents(gameId);
-                    } else {
-                        alert(hgeAdmin.strings.error);
+                    if (!response.success) {
+                        alert(response.data || hgeAdmin.strings.error);
                     }
+                    loadGameEvents(gameId);
+                },
+                error: function () {
+                    alert(hgeAdmin.strings.error);
                 },
             });
         }

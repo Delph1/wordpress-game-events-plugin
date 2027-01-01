@@ -42,6 +42,8 @@ For **goalies**, the plugin tracks:
    - Check "Goalie" if applicable
 3. Edit or delete existing players
 
+When adding a player, names are checked within the selected team. Players without a team are checked against other players without a team.
+
 #### Games Management
 1. Go to **Hockey Events > Games**
 2. Create a new game with:
@@ -55,12 +57,21 @@ For **goalies**, the plugin tracks:
 #### Game Events
 1. From the Games page, click **Events** for a specific game
 2. Add events by selecting:
-   - Event Type: Goal, Assist, Penalty, Shot Against, Goal Allowed
-   - Player involved
+   - Event Type: Goal, Penalty, Penalty Shot, Other Event, Shot Against, Goal Allowed
+   - Player involved (optional); assists can be selected for goals
    - Period and Time
    - Optional description
 3. Events are automatically sorted by game time
 4. Stats are recalculated automatically when events are added/deleted
+
+Use Other Event for notes such as injuries or goalie changes. Descriptions appear in the public game summary. Record a goal from a penalty shot separately as a Goal; penalty shots are not automatically counted as goals or shots against. Any event associated with a player counts toward that player's games played.
+
+#### Correcting a player on an event
+1. Go to **Hockey Events > Edit Game Events** and search for the player.
+2. Select the matching player by name, team, jersey number, and ID.
+3. Choose a replacement on each event, including assists, and click **Change player**.
+
+The original player is not deleted. Changing a goal to a player on another team can change the team and running score shown in the game summary. Statistics for both players are rebuilt for the affected season. The first event update upgrades the statistics cache to support named seasons; player changes require InnoDB tables.
 
 #### Player Statistics
 1. Go to **Hockey Events > Player Stats**
@@ -119,6 +130,8 @@ The plugin supports the following event types:
 - **goal**: Player scored a goal
 - **assist**: Player provided an assist
 - **penalty**: Player received a penalty
+- **penalty_shot**: A penalty shot occurred
+- **other_event**: A game event described in free text
 - **shot_against**: Shot taken against goalie (tracked for goalies)
 - **goal_allowed**: Goal scored against goalie (tracked for goalies)
 

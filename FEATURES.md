@@ -77,6 +77,10 @@ For All Players:
 For Skaters:
 - **Penalty**: Player received penalty (specify minutes)
 
+Other events:
+- **Penalty Shot**: Record a penalty shot; record any resulting goal separately
+- **Other Event**: Add a public note, such as an injury or goalie change
+
 For Goalies:
 - **Shot Against**: Shot faced by goalie
 - **Goal Allowed**: Goal scored against goalie

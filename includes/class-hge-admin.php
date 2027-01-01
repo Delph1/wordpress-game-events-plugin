@@ -37,6 +37,7 @@ class HGE_Admin {
         add_action( 'wp_ajax_hge_delete_event', array( __CLASS__, 'ajax_delete_event' ) );
         add_action( 'wp_ajax_hge_get_game_events', array( __CLASS__, 'ajax_get_game_events' ) );
         add_action( 'wp_ajax_hge_get_event', array( __CLASS__, 'ajax_get_event' ) );
+        add_action( 'admin_post_hge_reassign_event_player', array( __CLASS__, 'reassign_event_player' ) );
     }
 
     /**
@@ -69,6 +70,15 @@ class HGE_Admin {
             'manage_options',
             'bunkersnack-game-manager-players',
             array( __CLASS__, 'render_players_page' )
+        );
+
+        add_submenu_page(
+            'bunkersnack-game-manager',
+            __( 'Edit Game Events', 'bunkersnack-game-manager' ),
+            __( 'Edit Game Events', 'bunkersnack-game-manager' ),
+            'manage_options',
+            'bunkersnack-game-manager-event-editor',
+            array( __CLASS__, 'render_event_editor_page' )
         );
 
         add_submenu_page(
@@ -122,6 +132,7 @@ class HGE_Admin {
                 'ajaxUrl' => admin_url( 'admin-ajax.php' ),
                 'ajax_url' => admin_url( 'admin-ajax.php' ),
                 'nonce'    => wp_create_nonce( 'hge_admin_nonce' ),
+                'eventTypes' => Hockey_Game_Events::get_event_type_labels(),
                 'strings'  => array(
                     'confirm_delete'  => __( 'Are you sure you want to delete this item?', 'bunkersnack-game-manager' ),
                     'confirm_action'  => __( 'Are you sure?', 'bunkersnack-game-manager' ),
@@ -510,6 +521,199 @@ class HGE_Admin {
     }
 
     /**
+     * Format a player so that duplicate names can be distinguished.
+     *
+     * @param object $player Player with team name.
+     * @return string
+     */
+    private static function event_editor_player_label( $player ) {
+        return sprintf(
+            '%s | %s | #%s | ID %d',
+            $player->name,
+            $player->team_name ?: __( 'No team', 'bunkersnack-game-manager' ),
+            $player->number ?: '-',
+            $player->id
+        );
+    }
+
+    /**
+     * Render the player-focused event editor.
+     */
+    public static function render_event_editor_page() {
+        global $wpdb;
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Unauthorized', 'bunkersnack-game-manager' ) );
+        }
+
+        $search = isset( $_GET['player_search'] ) ? sanitize_text_field( wp_unslash( $_GET['player_search'] ) ) : '';
+        $player_id = isset( $_GET['player_id'] ) ? absint( $_GET['player_id'] ) : 0;
+        $matches = '' !== $search ? HGE_Database::search_players( $search ) : array();
+        $player = $player_id ? HGE_Database::get_player( $player_id ) : null;
+        $events = $player ? HGE_Database::get_events_for_player( $player_id ) : array();
+        $players = $player ? HGE_Database::get_all_players() : array();
+        if ( null === $matches || ( $player_id && ! $player ) || null === $events || null === $players || $wpdb->last_error ) {
+            wp_die( esc_html__( 'Could not load players or events.', 'bunkersnack-game-manager' ) );
+        }
+        $event_types = Hockey_Game_Events::get_event_type_labels();
+        $page_url = admin_url( 'admin.php' );
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e( 'Edit Game Events', 'bunkersnack-game-manager' ); ?></h1>
+            <?php if ( isset( $_GET['updated'] ) && '1' === $_GET['updated'] ) : ?>
+                <div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'The player was changed and the affected statistics were recalculated.', 'bunkersnack-game-manager' ); ?></p></div>
+            <?php endif; ?>
+            <form method="get" action="<?php echo esc_url( $page_url ); ?>">
+                <input type="hidden" name="page" value="bunkersnack-game-manager-event-editor">
+                <label for="hge-event-player-search"><?php esc_html_e( 'Search players by name', 'bunkersnack-game-manager' ); ?></label>
+                <input type="search" id="hge-event-player-search" name="player_search" value="<?php echo esc_attr( $search ); ?>" class="regular-text" required>
+                <button class="button"><?php esc_html_e( 'Search', 'bunkersnack-game-manager' ); ?></button>
+            </form>
+
+            <?php if ( '' !== $search ) : ?>
+                <h2><?php esc_html_e( 'Matching players', 'bunkersnack-game-manager' ); ?></h2>
+                <?php if ( $matches ) : ?>
+                    <ul>
+                        <?php foreach ( $matches as $match ) : ?>
+                            <li>
+                                <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'bunkersnack-game-manager-event-editor', 'player_search' => $search, 'player_id' => $match->id ), $page_url ) ); ?>">
+                                    <?php echo esc_html( self::event_editor_player_label( $match ) ); ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else : ?>
+                    <p><?php esc_html_e( 'No matching players found.', 'bunkersnack-game-manager' ); ?></p>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ( $player ) : ?>
+                <h2><?php echo esc_html( $player->name . ' (ID ' . $player->id . ')' ); ?></h2>
+                <p><?php esc_html_e( 'Changing to a player on another team can change the team and running score shown for a goal. Player records are not deleted.', 'bunkersnack-game-manager' ); ?></p>
+                <?php if ( $events ) : ?>
+                    <table class="wp-list-table widefat striped">
+                        <thead><tr>
+                            <th><?php esc_html_e( 'Game', 'bunkersnack-game-manager' ); ?></th>
+                            <th><?php esc_html_e( 'Event', 'bunkersnack-game-manager' ); ?></th>
+                            <th><?php esc_html_e( 'Description', 'bunkersnack-game-manager' ); ?></th>
+                            <th><?php esc_html_e( 'Change player', 'bunkersnack-game-manager' ); ?></th>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ( $events as $event ) : ?>
+                            <tr>
+                                <td>
+                                    <?php echo esc_html( $event->game_date . ' | ' . ( $event->home_team_name ?: __( 'Home Team', 'bunkersnack-game-manager' ) ) . ' - ' . ( $event->away_team_name ?: ( $event->opponent ?: __( 'Away Team', 'bunkersnack-game-manager' ) ) ) ); ?>
+                                    <br><?php echo esc_html( $event->season ); ?>
+                                </td>
+                                <td>
+                                    <?php echo esc_html( $event_types[ $event->event_type ] ?? ucfirst( $event->event_type ) ); ?>
+                                    <?php echo esc_html( ' | ' . $event->period . ' | ' . sprintf( '%d:%02d', intdiv( max( 0, (int) $event->event_time ), 60 ), max( 0, (int) $event->event_time ) % 60 ) . ' | ID ' . $event->id ); ?>
+                                    <?php if ( $event->parent_event_id ) : ?>
+                                        <?php echo esc_html( ' | ' . __( 'Goal ID', 'bunkersnack-game-manager' ) . ' ' . $event->parent_event_id ); ?>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?php echo esc_html( wp_strip_all_tags( $event->description ?? '' ) ); ?></td>
+                                <td>
+                                    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                                        <input type="hidden" name="action" value="hge_reassign_event_player">
+                                        <input type="hidden" name="event_id" value="<?php echo esc_attr( $event->id ); ?>">
+                                        <input type="hidden" name="old_player_id" value="<?php echo esc_attr( $player_id ); ?>">
+                                        <input type="hidden" name="player_search" value="<?php echo esc_attr( $search ); ?>">
+                                        <?php wp_nonce_field( 'hge_reassign_event_player_' . $event->id ); ?>
+                                        <label class="screen-reader-text" for="hge-replacement-<?php echo esc_attr( $event->id ); ?>"><?php esc_html_e( 'Replacement player', 'bunkersnack-game-manager' ); ?></label>
+                                        <select id="hge-replacement-<?php echo esc_attr( $event->id ); ?>" name="new_player_id" required>
+                                            <option value=""><?php esc_html_e( 'Select player', 'bunkersnack-game-manager' ); ?></option>
+                                            <?php foreach ( $players as $replacement ) : ?>
+                                                <?php if ( (int) $replacement->id === $player_id ) { continue; } ?>
+                                                <option value="<?php echo esc_attr( $replacement->id ); ?>"><?php echo esc_html( self::event_editor_player_label( $replacement ) ); ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button class="button"><?php esc_html_e( 'Change player', 'bunkersnack-game-manager' ); ?></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php else : ?>
+                    <p><?php esc_html_e( 'This player has no game events.', 'bunkersnack-game-manager' ); ?></p>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Change the player on an event without changing the event or its assists.
+     */
+    public static function reassign_event_player() {
+        global $wpdb;
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Unauthorized', 'bunkersnack-game-manager' ) );
+        }
+        $event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+        $old_id = isset( $_POST['old_player_id'] ) ? absint( $_POST['old_player_id'] ) : 0;
+        $new_id = isset( $_POST['new_player_id'] ) ? absint( $_POST['new_player_id'] ) : 0;
+        check_admin_referer( 'hge_reassign_event_player_' . $event_id );
+        if ( ! $event_id || ! $old_id || ! $new_id || $old_id === $new_id ) {
+            wp_die( esc_html__( 'Invalid player or event.', 'bunkersnack-game-manager' ) );
+        }
+
+        $events_table = $wpdb->prefix . 'hge_game_events';
+        $players_table = $wpdb->prefix . 'hge_players';
+        $games_table = $wpdb->prefix . 'hge_games';
+        $stats_table = $wpdb->prefix . 'hge_player_stats';
+        foreach ( array( $events_table, $players_table, $games_table, $stats_table ) as $table ) {
+            $status = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ) );
+            if ( ! $status || 'innodb' !== strtolower( $status->Engine ) ) {
+                wp_die( esc_html__( 'Player changes require transactional database tables.', 'bunkersnack-game-manager' ) );
+            }
+        }
+        if ( ! HGE_Stats::ensure_season_column() || false === $wpdb->query( 'START TRANSACTION' ) ) {
+            wp_die( esc_html__( 'Could not prepare the statistics database.', 'bunkersnack-game-manager' ) );
+        }
+
+        $event = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT e.player_id, g.season, g.game_date FROM $events_table e
+                INNER JOIN $games_table g ON g.id = e.game_id WHERE e.id = %d FOR UPDATE",
+                $event_id
+            )
+        );
+        $locked_players = $wpdb->get_col(
+            $wpdb->prepare( "SELECT id FROM $players_table WHERE id IN (%d, %d) ORDER BY id FOR UPDATE", $old_id, $new_id )
+        );
+        $season = $event && null !== $event->season && '' !== $event->season ? $event->season : ( $event ? date( 'Y', strtotime( $event->game_date ) ) : '' );
+        if ( ! $event || (int) $event->player_id !== $old_id || count( $locked_players ) !== 2 || '' === $season || $wpdb->last_error ) {
+            $wpdb->query( 'ROLLBACK' );
+            wp_die( esc_html__( 'The event or player changed or could not be found. Reload the page and try again.', 'bunkersnack-game-manager' ) );
+        }
+        $updated = $wpdb->update(
+            $events_table,
+            array( 'player_id' => $new_id ),
+            array( 'id' => $event_id, 'player_id' => $old_id ),
+            array( '%d' ),
+            array( '%d', '%d' )
+        );
+        if ( 1 !== $updated || ! HGE_Stats::rebuild_player_season( $old_id, $season ) || ! HGE_Stats::rebuild_player_season( $new_id, $season ) ) {
+            $wpdb->query( 'ROLLBACK' );
+            wp_die( esc_html__( 'Could not change the player or recalculate statistics. Please verify the event and try again.', 'bunkersnack-game-manager' ) );
+        }
+        if ( false === $wpdb->query( 'COMMIT' ) ) {
+            $wpdb->query( 'ROLLBACK' );
+            wp_die( esc_html__( 'Could not save the player change. Please verify the event and statistics.', 'bunkersnack-game-manager' ) );
+        }
+
+        $search = isset( $_POST['player_search'] ) ? sanitize_text_field( wp_unslash( $_POST['player_search'] ) ) : '';
+        wp_safe_redirect(
+            add_query_arg(
+                array( 'page' => 'bunkersnack-game-manager-event-editor', 'player_search' => $search, 'player_id' => $old_id, 'updated' => '1' ),
+                admin_url( 'admin.php' )
+            )
+        );
+        exit;
+    }
+
+    /**
      * Render games admin page
      */
     public static function render_games_page() {
@@ -729,11 +933,10 @@ class HGE_Admin {
                                 <td>
                                     <select id="hge-event-type" name="event_type" required>
                                         <option value="">-- Select --</option>
-                                        <option value="goal"><?php esc_html_e( 'Goal', 'bunkersnack-game-manager' ); ?></option>
-                                        <option value="assist"><?php esc_html_e( 'Assist', 'bunkersnack-game-manager' ); ?></option>
-                                        <option value="penalty"><?php esc_html_e( 'Penalty', 'bunkersnack-game-manager' ); ?></option>
-                                        <option value="shot_against"><?php esc_html_e( 'Shot Against', 'bunkersnack-game-manager' ); ?></option>
-                                        <option value="goal_allowed"><?php esc_html_e( 'Goal Allowed', 'bunkersnack-game-manager' ); ?></option>
+                                        <?php foreach ( Hockey_Game_Events::get_event_type_labels() as $type => $label ) : ?>
+                                            <?php if ( 'assist' === $type ) { continue; } ?>
+                                            <option value="<?php echo esc_attr( $type ); ?>"><?php echo esc_html( $label ); ?></option>
+                                        <?php endforeach; ?>
                                     </select>
                                 </td>
                             </tr>
@@ -893,7 +1096,7 @@ class HGE_Admin {
                                     scoreDisplay = runningHomeScore + "-" + runningAwayScore + " ";
                                 }
                                 
-                                let eventTypeLabel = event.event_type.charAt(0).toUpperCase() + event.event_type.slice(1);
+                                let eventTypeLabel = hgeAdmin.eventTypes[event.event_type] || event.event_type.charAt(0).toUpperCase() + event.event_type.slice(1);
                                 let headerText = "P" + event.period + " " + timeDisplay + " - " + eventTypeLabel;
                                 
                                 if (event.event_type === 'goal') {
@@ -1022,9 +1225,13 @@ class HGE_Admin {
                             nonce: hgeAdmin.nonce,
                         },
                         success: function (response) {
-                            if (response.success) {
-                                loadGameEvents(gameId);
+                            if (!response.success) {
+                                alert(response.data || hgeAdmin.strings.error);
                             }
+                            loadGameEvents(gameId);
+                        },
+                        error: function () {
+                            alert(hgeAdmin.strings.error);
                         },
                     });
                 }
@@ -1179,11 +1386,13 @@ class HGE_Admin {
             // Save quick player
             $("#hge-quick-player-form").on("submit", function(e) {
                 e.preventDefault();
+                const submitButton = $(this).find('button[type="submit"]');
                 const name = $("#hge-quick-player-name").val();
                 const number = $("#hge-quick-player-number").val();
                 const position = $("#hge-quick-player-position").val();
                 const teamId = $("#hge-quick-player-team").val();
-                
+
+                submitButton.prop("disabled", true);
                 $.ajax({
                     type: "POST",
                     url: hgeAdmin.ajax_url,
@@ -1211,7 +1420,15 @@ class HGE_Admin {
                             $("#hge-quick-player-form")[0].reset();
                             $("#hge-quick-add-player-modal").hide();
                             alert("Player created successfully!");
+                        } else {
+                            alert(response.data || hgeAdmin.strings.error);
                         }
+                    },
+                    error: function() {
+                        alert(hgeAdmin.strings.error);
+                    },
+                    complete: function() {
+                        submitButton.prop("disabled", false);
                     }
                 });
             });
@@ -1313,6 +1530,22 @@ class HGE_Admin {
 
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_send_json_error( __( 'Unauthorized', 'bunkersnack-game-manager' ) );
+        }
+
+        if ( empty( $_POST['id'] ) ) {
+            $name = sanitize_text_field( $_POST['name'] ?? '' );
+            if ( '' === $name ) {
+                wp_send_json_error( __( 'Player name is required.', 'bunkersnack-game-manager' ) );
+            }
+
+            $team_id = ! empty( $_POST['team_id'] ) ? intval( $_POST['team_id'] ) : 0;
+            $exists = HGE_Database::player_exists( $name, $team_id );
+            if ( is_wp_error( $exists ) ) {
+                wp_send_json_error( __( 'Failed to save player', 'bunkersnack-game-manager' ) );
+            }
+            if ( $exists ) {
+                wp_send_json_error( __( 'A player with this name already exists in the selected team.', 'bunkersnack-game-manager' ) );
+            }
         }
 
         $player_id = HGE_Database::save_player( $_POST );
@@ -1535,12 +1768,18 @@ class HGE_Admin {
             wp_send_json_error( __( 'Unauthorized', 'bunkersnack-game-manager' ) );
         }
 
+        $previous_players = ! empty( $_POST['id'] ) ? HGE_Database::get_event_player_ids( intval( $_POST['id'] ) ) : array();
+        if ( null === $previous_players ) {
+            wp_send_json_error( __( 'Failed to save event', 'bunkersnack-game-manager' ) );
+        }
         $event_id = HGE_Database::save_event( $_POST );
 
         if ( $event_id ) {
             // Recalculate stats for this game
             $game_id = intval( $_POST['game_id'] );
-            HGE_Stats::update_game_stats( $game_id );
+            if ( ! HGE_Stats::update_game_stats( $game_id, $previous_players ) ) {
+                wp_send_json_error( __( 'The event was saved, but statistics could not be recalculated.', 'bunkersnack-game-manager' ) );
+            }
 
             wp_send_json_success( array( 'id' => $event_id ) );
         } else {
@@ -1561,12 +1800,16 @@ class HGE_Admin {
         $event_id = intval( $_POST['id'] );
         $event = self::get_event_by_id( $event_id );
         $game_id = $event ? intval( $event->game_id ) : 0;
-
-        HGE_Database::delete_event( $event_id );
+        $previous_players = HGE_Database::get_event_player_ids( $event_id );
+        if ( ! $event || null === $previous_players || 1 !== HGE_Database::delete_event( $event_id ) ) {
+            wp_send_json_error( __( 'Failed to delete event', 'bunkersnack-game-manager' ) );
+        }
 
         // Recalculate stats
         if ( $game_id > 0 ) {
-            HGE_Stats::update_game_stats( $game_id );
+            if ( ! HGE_Stats::update_game_stats( $game_id, $previous_players ) ) {
+                wp_send_json_error( __( 'The event was deleted, but statistics could not be recalculated.', 'bunkersnack-game-manager' ) );
+            }
         }
 
         wp_send_json_success();

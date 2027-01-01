@@ -3,7 +3,7 @@
  * Plugin Name: Bunkersnack Game Manager
  * Plugin URI: https://github.com/delph1/bunkersnack-game-manager
  * Description: A WordPress plugin for tracking game events, player statistics, and displaying game summaries and player stats tables
- * Version: 1.9.11
+ * Version: 2.0
  * Author: Andreas Galistel
  * Author URI: https://bunkersnack.se
  * License: GPL-2.0+
@@ -34,6 +34,20 @@ require_once HGE_PLUGIN_DIR . 'includes/class-hge-stats.php';
  * Hockey Game Events Plugin Main Class
  */
 class Hockey_Game_Events {
+
+    /**
+     * Get translated labels for game event types.
+     *
+     * @return array
+     */
+    public static function get_event_type_labels() {
+        return array(
+            'goal'         => __( 'Goal', 'bunkersnack-game-manager' ),
+            'penalty'      => __( 'Penalty', 'bunkersnack-game-manager' ),
+            'penalty_shot' => __( 'Penalty Shot', 'bunkersnack-game-manager' ),
+            'other_event'  => __( 'Other Event', 'bunkersnack-game-manager' ),
+        );
+    }
 
     /**
      * Plugin instance

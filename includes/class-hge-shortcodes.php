@@ -164,6 +164,7 @@ class HGE_Shortcodes {
             $running_home_score = 0;
             $running_away_score = 0;
             $events_by_period = array();
+            $event_type_labels = Hockey_Game_Events::get_event_type_labels();
 
             foreach ( $events as $event ) {
                 // Calculate running score for goals
@@ -233,7 +234,7 @@ class HGE_Shortcodes {
                         $time_display = $minutes . ':' . str_pad( $seconds, 2, '0', STR_PAD_LEFT );
                     }
 
-                    $event_label = esc_html( ucfirst( $event->event_type ) );
+                    $event_label = $event_type_labels[ $event->event_type ] ?? ucfirst( $event->event_type );
 
                     $penalty_description = '';
                     if ( 'penalty' === $event->event_type && ! empty( $event->description ) ) {

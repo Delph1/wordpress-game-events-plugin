@@ -23,74 +23,121 @@ class HGE_Stats {
     }
 
     /**
+     * Allow the stats cache to use the same season names as games.
+     *
+     * @return bool
+     */
+    public static function ensure_season_column() {
+        global $wpdb;
+        $stats_table = $wpdb->prefix . 'hge_player_stats';
+        $column = $wpdb->get_row( "SHOW COLUMNS FROM $stats_table LIKE 'season'" );
+        if ( ! $column ) {
+            return false;
+        }
+        if ( strtolower( $column->Type ) === 'varchar(50)' ) {
+            return true;
+        }
+        return false !== $wpdb->query( "ALTER TABLE $stats_table MODIFY season VARCHAR(50) NOT NULL" );
+    }
+
+    /**
+     * Rebuild one player's cached totals from all events in a season.
+     *
+     * @param int    $player_id Player ID.
+     * @param string $season Season name.
+     * @return bool
+     */
+    public static function rebuild_player_season( $player_id, $season ) {
+        global $wpdb;
+        $events_table = $wpdb->prefix . 'hge_game_events';
+        $games_table = $wpdb->prefix . 'hge_games';
+        $stats_table = $wpdb->prefix . 'hge_player_stats';
+        $events = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT e.game_id, e.event_type, e.description
+                FROM $events_table e INNER JOIN $games_table g ON g.id = e.game_id
+                WHERE e.player_id = %d
+                AND COALESCE(NULLIF(g.season, ''), CAST(YEAR(g.game_date) AS CHAR)) = %s",
+                $player_id,
+                $season
+            )
+        );
+        if ( null === $events || $wpdb->last_error ) {
+            return false;
+        }
+        if ( ! $events ) {
+            return false !== $wpdb->delete(
+                $stats_table,
+                array( 'player_id' => $player_id, 'season' => $season ),
+                array( '%d', '%s' )
+            );
+        }
+
+        $games = array();
+        $totals = array( 'goal' => 0, 'assist' => 0, 'penalty' => 0, 'goal_allowed' => 0, 'shot_against' => 0 );
+        foreach ( $events as $event ) {
+            $games[ $event->game_id ] = true;
+            if ( 'penalty' === $event->event_type ) {
+                $totals['penalty'] += self::extract_penalty_minutes( $event->description );
+            } elseif ( isset( $totals[ $event->event_type ] ) ) {
+                $totals[ $event->event_type ]++;
+            }
+        }
+
+        return false !== $wpdb->query(
+            $wpdb->prepare(
+                "INSERT INTO $stats_table (player_id, season, games_played, goals, assists, penalty_minutes, goals_allowed, shots_against)
+                VALUES (%d, %s, %d, %d, %d, %d, %d, %d)
+                ON DUPLICATE KEY UPDATE games_played = VALUES(games_played), goals = VALUES(goals),
+                    assists = VALUES(assists), penalty_minutes = VALUES(penalty_minutes),
+                    goals_allowed = VALUES(goals_allowed), shots_against = VALUES(shots_against)",
+                $player_id,
+                $season,
+                count( $games ),
+                $totals['goal'],
+                $totals['assist'],
+                $totals['penalty'],
+                $totals['goal_allowed'],
+                $totals['shot_against']
+            )
+        );
+    }
+
+    /**
      * Calculate and update player stats for a game
      *
-     * @param int $game_id Game ID
+     * @param int   $game_id Game ID
+     * @param array $previous_players Players previously assigned to changed events.
+     * @return bool
      */
-    public static function update_game_stats( $game_id ) {
+    public static function update_game_stats( $game_id, $previous_players = array() ) {
+        global $wpdb;
         $game = HGE_Database::get_game( $game_id );
-        if ( ! $game ) {
-            return;
+        if ( ! $game || ! self::ensure_season_column() ) {
+            return false;
         }
 
         $events = HGE_Database::get_game_events( $game_id );
-        $players_stats = array();
+        if ( null === $events || $wpdb->last_error ) {
+            return false;
+        }
+        $player_ids = array();
+        $season = null !== $game->season && '' !== $game->season ? $game->season : date( 'Y', strtotime( $game->game_date ) );
 
-        // Use game's season or fall back to year from game date
-        $season = ! empty( $game->season ) ? $game->season : date( 'Y', strtotime( $game->game_date ) );
-
-        // Process events
+        foreach ( $previous_players as $player_id ) {
+            $player_ids[ $player_id ] = true;
+        }
         foreach ( $events as $event ) {
-            if ( ! $event->player_id ) {
-                continue;
-            }
-
-            if ( ! isset( $players_stats[ $event->player_id ] ) ) {
-                $players_stats[ $event->player_id ] = array(
-                    'player_id'      => $event->player_id,
-                    'season'         => $season,
-                    'games_played'   => 0,
-                    'goals'          => 0,
-                    'assists'        => 0,
-                    'penalty_minutes' => 0,
-                    'goals_allowed'  => 0,
-                    'shots_against'  => 0,
-                );
-            }
-
-            switch ( $event->event_type ) {
-                case 'goal':
-                    $players_stats[ $event->player_id ]['goals']++;
-                    break;
-                case 'assist':
-                    $players_stats[ $event->player_id ]['assists']++;
-                    break;
-                case 'penalty':
-                    // Extract penalty minutes from description if possible
-                    $penalty_minutes = self::extract_penalty_minutes( $event->description );
-                    $players_stats[ $event->player_id ]['penalty_minutes'] += $penalty_minutes;
-                    break;
-                case 'goal_allowed':
-                    $players_stats[ $event->player_id ]['goals_allowed']++;
-                    break;
-                case 'shot_against':
-                    $players_stats[ $event->player_id ]['shots_against']++;
-                    break;
+            if ( $event->player_id ) {
+                $player_ids[ $event->player_id ] = true;
             }
         }
-
-        // Get all players who participated
-        $participating_players = array_keys( $players_stats );
-
-        // Mark games played for participating players
-        foreach ( $participating_players as $player_id ) {
-            $players_stats[ $player_id ]['games_played'] = self::count_player_games( $player_id, $season );
+        foreach ( array_keys( $player_ids ) as $player_id ) {
+            if ( ! self::rebuild_player_season( $player_id, $season ) ) {
+                return false;
+            }
         }
-
-        // Update stats in database
-        foreach ( $players_stats as $stats ) {
-            self::save_player_stats( $stats );
-        }
+        return true;
     }
 
     /**
@@ -105,83 +152,6 @@ class HGE_Stats {
             return intval( $matches[1] );
         }
         return 2; // Default to 2 minutes if not specified
-    }
-
-    /**
-     * Count how many games a player has appeared in
-     *
-     * @param int $player_id Player ID
-     * @param string $season Season name or year
-     * @return int Number of games
-     */
-    private static function count_player_games( $player_id, $season ) {
-        global $wpdb;
-        $events_table = $wpdb->prefix . 'hge_game_events';
-        $games_table = $wpdb->prefix . 'hge_games';
-
-        return (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(DISTINCT g.id) FROM $events_table e
-                INNER JOIN $games_table g ON e.game_id = g.id
-                WHERE e.player_id = %d AND g.season = %s",
-                $player_id,
-                $season
-            )
-        );
-    }
-
-    /**
-     * Save or update player stats
-     *
-     * @param array $stats Stats array
-     * @return bool
-     */
-    private static function save_player_stats( $stats ) {
-        global $wpdb;
-        $stats_table = $wpdb->prefix . 'hge_player_stats';
-
-        // Check if stats exist
-        $existing = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT id FROM $stats_table WHERE player_id = %d AND season = %d",
-                $stats['player_id'],
-                $stats['season']
-            )
-        );
-
-        if ( $existing ) {
-            // Update
-            return $wpdb->update(
-                $stats_table,
-                array(
-                    'games_played'    => $stats['games_played'],
-                    'goals'           => $stats['goals'],
-                    'assists'         => $stats['assists'],
-                    'penalty_minutes' => $stats['penalty_minutes'],
-                    'goals_allowed'   => $stats['goals_allowed'],
-                    'shots_against'   => $stats['shots_against'],
-                ),
-                array( 'player_id' => $stats['player_id'], 'season' => $stats['season'] ),
-                array( '%d', '%d', '%d', '%d', '%d', '%d' ),
-                array( '%d', '%d' )
-            );
-        } else {
-            // Insert
-            return $wpdb->insert(
-                $stats_table,
-                array(
-                    'player_id'      => $stats['player_id'],
-                    'season'         => $stats['season'],
-                    'games_played'   => $stats['games_played'],
-                    'goals'          => $stats['goals'],
-                    'assists'        => $stats['assists'],
-                    'penalty_minutes' => $stats['penalty_minutes'],
-                    'goals_allowed'  => $stats['goals_allowed'],
-                    'shots_against'  => $stats['shots_against'],
-                ),
-                array( '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%d' )
-            );
-        }
     }
 
     /**

@@ -15,6 +15,102 @@ msgstr ""
 "X-Generator: Poedit 3.8\n"
 "X-Domain: bunkersnack-game-manager\n"
 
+#: includes/class-hge-admin.php
+msgid "Edit Game Events"
+msgstr "Redigera matchhändelser"
+
+#: includes/class-hge-admin.php
+msgid "No team"
+msgstr "Inget lag"
+
+#: includes/class-hge-admin.php
+msgid "Could not load players or events."
+msgstr "Det gick inte att läsa in spelare eller händelser."
+
+#: includes/class-hge-admin.php
+msgid "The player was changed and the affected statistics were recalculated."
+msgstr "Spelaren har ändrats och berörd statistik har räknats om."
+
+#: includes/class-hge-admin.php
+msgid "Search players by name"
+msgstr "Sök spelare på namn"
+
+#: includes/class-hge-admin.php
+msgid "Search"
+msgstr "Sök"
+
+#: includes/class-hge-admin.php
+msgid "Matching players"
+msgstr "Matchande spelare"
+
+#: includes/class-hge-admin.php
+msgid "No matching players found."
+msgstr "Inga matchande spelare hittades."
+
+#: includes/class-hge-admin.php
+msgid "Changing to a player on another team can change the team and running score shown for a goal. Player records are not deleted."
+msgstr "Om du byter till en spelare i ett annat lag kan laget och den löpande ställningen som visas för ett mål ändras. Inga spelare tas bort."
+
+#: includes/class-hge-admin.php
+msgid "Game"
+msgstr "Match"
+
+#: includes/class-hge-admin.php
+msgid "Change player"
+msgstr "Byt spelare"
+
+#: includes/class-hge-admin.php
+msgid "Goal ID"
+msgstr "Mål-ID"
+
+#: includes/class-hge-admin.php
+msgid "Replacement player"
+msgstr "Ersättande spelare"
+
+#: includes/class-hge-admin.php
+msgid "Select player"
+msgstr "Välj spelare"
+
+#: includes/class-hge-admin.php
+msgid "This player has no game events."
+msgstr "Spelaren har inga matchhändelser."
+
+#: includes/class-hge-admin.php
+msgid "Invalid player or event."
+msgstr "Ogiltig spelare eller händelse."
+
+#: includes/class-hge-admin.php
+msgid "Player changes require transactional database tables."
+msgstr "Spelarbyten kräver databastabeller med stöd för transaktioner."
+
+#: includes/class-hge-admin.php
+msgid "Could not prepare the statistics database."
+msgstr "Det gick inte att förbereda statistikdatabasen."
+
+#: includes/class-hge-admin.php
+msgid "The event or player changed or could not be found. Reload the page and try again."
+msgstr "Händelsen eller spelaren har ändrats eller kunde inte hittas. Ladda om sidan och försök igen."
+
+#: includes/class-hge-admin.php
+msgid "Could not change the player or recalculate statistics. Please verify the event and try again."
+msgstr "Det gick inte att byta spelare eller räkna om statistiken. Kontrollera händelsen och försök igen."
+
+#: includes/class-hge-admin.php
+msgid "Could not save the player change. Please verify the event and statistics."
+msgstr "Det gick inte att spara spelarbytet. Kontrollera händelsen och statistiken."
+
+#: includes/class-hge-admin.php
+msgid "The event was saved, but statistics could not be recalculated."
+msgstr "Händelsen sparades, men statistiken kunde inte räknas om."
+
+#: includes/class-hge-admin.php
+msgid "The event was deleted, but statistics could not be recalculated."
+msgstr "Händelsen togs bort, men statistiken kunde inte räknas om."
+
+#: includes/class-hge-admin.php
+msgid "Failed to delete event"
+msgstr "Det gick inte att ta bort händelsen"
+
 #. Plugin Name of the plugin
 #: hockey-game-events.php includes/class-hge-admin.php:137
 msgid "Bunkersnack Game Manager"
@@ -499,6 +595,14 @@ msgstr "Assist"
 msgid "Penalty"
 msgstr "Utvisning"
 
+#: hockey-game-events.php
+msgid "Penalty Shot"
+msgstr "Straffslag"
+
+#: hockey-game-events.php
+msgid "Other Event"
+msgstr "Övrig händelse"
+
 #: includes/class-hge-admin.php:720
 msgid "Shot Against"
 msgstr "Skott mot"
@@ -614,6 +718,14 @@ msgstr "Obehörig"
 #: includes/class-hge-admin.php:1247
 msgid "Failed to save player"
 msgstr "Misslyckades att spara spelare"
+
+#: includes/class-hge-admin.php
+msgid "Player name is required."
+msgstr "Spelarens namn måste anges."
+
+#: includes/class-hge-admin.php
+msgid "A player with this name already exists in the selected team."
+msgstr "En spelare med detta namn finns redan i det valda laget."
 
 #: includes/class-hge-admin.php:1268
 msgid "Failed to save season"

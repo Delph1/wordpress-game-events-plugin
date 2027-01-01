@@ -14,6 +14,102 @@ msgstr ""
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: bunkersnack-game-manager\n"
 
+#: includes/class-hge-admin.php
+msgid "Edit Game Events"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "No team"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Could not load players or events."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "The player was changed and the affected statistics were recalculated."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Search players by name"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Search"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Matching players"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "No matching players found."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Changing to a player on another team can change the team and running score shown for a goal. Player records are not deleted."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Game"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Change player"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Goal ID"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Replacement player"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Select player"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "This player has no game events."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Invalid player or event."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Player changes require transactional database tables."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Could not prepare the statistics database."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "The event or player changed or could not be found. Reload the page and try again."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Could not change the player or recalculate statistics. Please verify the event and try again."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Could not save the player change. Please verify the event and statistics."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "The event was saved, but statistics could not be recalculated."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "The event was deleted, but statistics could not be recalculated."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Failed to delete event"
+msgstr ""
+
 #. Plugin Name of the plugin
 #: hockey-game-events.php
 #: includes/class-hge-admin.php:137
@@ -559,6 +655,14 @@ msgstr ""
 msgid "Penalty"
 msgstr ""
 
+#: hockey-game-events.php
+msgid "Penalty Shot"
+msgstr ""
+
+#: hockey-game-events.php
+msgid "Other Event"
+msgstr ""
+
 #: includes/class-hge-admin.php:720
 msgid "Shot Against"
 msgstr ""
@@ -683,6 +787,14 @@ msgstr ""
 
 #: includes/class-hge-admin.php:1247
 msgid "Failed to save player"
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "Player name is required."
+msgstr ""
+
+#: includes/class-hge-admin.php
+msgid "A player with this name already exists in the selected team."
 msgstr ""
 
 #: includes/class-hge-admin.php:1268

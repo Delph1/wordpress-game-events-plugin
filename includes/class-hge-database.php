@@ -144,7 +144,7 @@ class HGE_Database {
         $stats_sql = "CREATE TABLE IF NOT EXISTS $stats_table (
             id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
             player_id BIGINT(20) UNSIGNED NOT NULL,
-            season YEAR NOT NULL,
+            season VARCHAR(50) NOT NULL,
             games_played INT(3) DEFAULT 0,
             goals INT(3) DEFAULT 0,
             assists INT(3) DEFAULT 0,
@@ -429,6 +429,98 @@ class HGE_Database {
             LEFT JOIN $teams_table t ON p.team_id = t.id
             ORDER BY t.name ASC, p.name ASC" 
         );
+    }
+
+    /**
+     * Find players by name.
+     *
+     * @param string $search Search text.
+     * @return array|null
+     */
+    public static function search_players( $search ) {
+        global $wpdb;
+        $players_table = $wpdb->prefix . 'hge_players';
+        $teams_table = $wpdb->prefix . 'hge_teams';
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT p.*, t.name AS team_name FROM $players_table p
+                LEFT JOIN $teams_table t ON p.team_id = t.id
+                WHERE p.name LIKE %s ORDER BY p.name, t.name, p.id",
+                '%' . $wpdb->esc_like( $search ) . '%'
+            )
+        );
+        return $wpdb->last_error ? null : $results;
+    }
+
+    /**
+     * Get all events assigned to a player, including assists.
+     *
+     * @param int $player_id Player ID.
+     * @return array|null
+     */
+    public static function get_events_for_player( $player_id ) {
+        global $wpdb;
+        $events_table = $wpdb->prefix . 'hge_game_events';
+        $games_table = $wpdb->prefix . 'hge_games';
+        $teams_table = $wpdb->prefix . 'hge_teams';
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT e.*, g.game_date, g.season, g.opponent,
+                    ht.name AS home_team_name, at.name AS away_team_name
+                FROM $events_table e
+                INNER JOIN $games_table g ON g.id = e.game_id
+                LEFT JOIN $teams_table ht ON ht.id = g.home_team_id
+                LEFT JOIN $teams_table at ON at.id = g.away_team_id
+                WHERE e.player_id = %d
+                ORDER BY g.game_date DESC, e.period ASC, e.event_time ASC, e.id ASC",
+                $player_id
+            )
+        );
+        return $wpdb->last_error ? null : $results;
+    }
+
+    /**
+     * Get players assigned to an event or its assists.
+     *
+     * @param int $event_id Event ID.
+     * @return array|null
+     */
+    public static function get_event_player_ids( $event_id ) {
+        global $wpdb;
+        $events_table = $wpdb->prefix . 'hge_game_events';
+        $ids = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT DISTINCT player_id FROM $events_table WHERE (id = %d OR parent_event_id = %d) AND player_id IS NOT NULL",
+                $event_id,
+                $event_id
+            )
+        );
+        return $wpdb->last_error ? null : $ids;
+    }
+
+    /**
+     * Check whether a player with the same name already belongs to a team.
+     *
+     * @param string $name Player name.
+     * @param int    $team_id Team ID, or 0 for no team.
+     * @return bool|WP_Error
+     */
+    public static function player_exists( $name, $team_id ) {
+        global $wpdb;
+        $players_table = $wpdb->prefix . 'hge_players';
+        $team_condition = $team_id > 0 ? $wpdb->prepare( 'team_id = %d', $team_id ) : 'team_id IS NULL';
+        $player_id = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT id FROM $players_table WHERE LOWER(TRIM(name)) = LOWER(%s) AND $team_condition LIMIT 1",
+                $name
+            )
+        );
+
+        if ( $wpdb->last_error ) {
+            return new WP_Error( 'player_lookup_failed' );
+        }
+
+        return null !== $player_id;
     }
 
     /**
